@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MapPosterGenerator.Cli</RootNamespace>
+    <AssemblyName>MapPosterGenerator.Cli</AssemblyName>
+    
+    <!-- Package metadata for NuGet distribution -->
+    <PackageId>MapPosterGenerator</PackageId>
+    <PackageVersion>1.0.0</PackageVersion>
+    <Authors>Map Poster Generator Contributors</Authors>
+    <Description>Generate beautiful, minimalist map posters for any city in the world. Fetches OpenStreetMap data and renders roads, water features, and parks with customizable themes.</Description>
+    <PackageTags>maps;poster;openstreetmap;svg;pdf;geography;visualization</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/yourusername/MapPosterGenerator</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/yourusername/MapPosterGenerator</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    
+    <!-- .NET Global Tool configuration -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>map-poster</ToolCommandName>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MapPosterGenerator.Core\MapPosterGenerator.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.0" />
+    <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
+  </ItemGroup>
+
+  <!-- Copy theme files to output directory -->
+  <ItemGroup>
+    <None Include="..\..\themes\*.json" Link="themes\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Copy font files to output directory -->
+  <ItemGroup>
+    <None Include="..\..\fonts\*.ttf" Link="fonts\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Include README in NuGet package -->
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\"/>
+  </ItemGroup>
+
+</Project>

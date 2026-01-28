@@ -1,0 +1,224 @@
+# Release Workflow for Map Poster Generator
+# Creates versioned releases with cross-platform binaries
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (e.g., 1.0.0)'
+        required: true
+        type: string
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-release:
+    name: Build Release (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            artifact-name: MapPosterGenerator-linux-x64
+          - os: ubuntu-latest
+            rid: linux-arm64
+            artifact-name: MapPosterGenerator-linux-arm64
+          - os: windows-latest
+            rid: win-x64
+            artifact-name: MapPosterGenerator-win-x64
+          - os: windows-latest
+            rid: win-arm64
+            artifact-name: MapPosterGenerator-win-arm64
+          - os: macos-latest
+            rid: osx-x64
+            artifact-name: MapPosterGenerator-osx-x64
+          - os: macos-latest
+            rid: osx-arm64
+            artifact-name: MapPosterGenerator-osx-arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            # Extract version from tag (remove 'v' prefix)
+            VERSION=${GITHUB_REF#refs/tags/v}
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Run tests
+        run: dotnet test --configuration Release --verbosity normal
+
+      - name: Publish self-contained executable
+        run: >
+          dotnet publish src/MapPosterGenerator.Cli/MapPosterGenerator.Cli.csproj
+          --configuration Release
+          --runtime ${{ matrix.rid }}
+          --self-contained true
+          --output ./publish/${{ matrix.artifact-name }}
+          /p:PublishSingleFile=true
+          /p:PublishTrimmed=true
+          /p:TrimMode=partial
+          /p:Version=${{ steps.version.outputs.version }}
+          /p:AssemblyVersion=${{ steps.version.outputs.version }}
+          /p:FileVersion=${{ steps.version.outputs.version }}
+
+      - name: Copy themes and fonts (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          cp -r themes ./publish/${{ matrix.artifact-name }}/
+          cp -r fonts ./publish/${{ matrix.artifact-name }}/
+
+      - name: Copy themes and fonts (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          Copy-Item -Path themes -Destination ./publish/${{ matrix.artifact-name }}/ -Recurse
+          Copy-Item -Path fonts -Destination ./publish/${{ matrix.artifact-name }}/ -Recurse
+
+      - name: Create archive (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          cd ./publish
+          tar -czvf ${{ matrix.artifact-name }}.tar.gz ${{ matrix.artifact-name }}
+
+      - name: Create archive (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cd ./publish
+          Compress-Archive -Path ${{ matrix.artifact-name }} -DestinationPath ${{ matrix.artifact-name }}.zip
+
+      - name: Upload artifact (Unix)
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: ./publish/${{ matrix.artifact-name }}.tar.gz
+          retention-days: 7
+
+      - name: Upload artifact (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: ./publish/${{ matrix.artifact-name }}.zip
+          retention-days: 7
+
+  create-release:
+    name: Create GitHub Release
+    needs: build-release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+            echo "tag_name=v${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            VERSION=${GITHUB_REF#refs/tags/v}
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "tag_name=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ./artifacts
+
+      - name: List artifacts
+        run: ls -laR ./artifacts
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: Map Poster Generator v${{ steps.version.outputs.version }}
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
+          generate_release_notes: true
+          files: |
+            ./artifacts/**/*.tar.gz
+            ./artifacts/**/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-nuget:
+    name: Publish NuGet Package (Optional Global Tool)
+    needs: build-release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Determine version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            VERSION=${GITHUB_REF#refs/tags/v}
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Create NuGet package
+        run: >
+          dotnet pack src/MapPosterGenerator.Cli/MapPosterGenerator.Cli.csproj
+          --configuration Release
+          --output ./nupkg
+          /p:PackAsTool=true
+          /p:ToolCommandName=map-poster
+          /p:PackageVersion=${{ steps.version.outputs.version }}
+          /p:Version=${{ steps.version.outputs.version }}
+
+      - name: Upload NuGet package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: ./nupkg/*.nupkg
+          retention-days: 7
+
+      # Uncomment below to publish to NuGet.org
+      # Requires NUGET_API_KEY secret to be configured
+      # - name: Publish to NuGet.org
+      #   run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

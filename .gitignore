@@ -1,0 +1,220 @@
+# .NET Core build outputs
+bin/
+obj/
+out/
+
+# Visual Studio files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.csproj.user
+*.vbproj.user
+*.fsproj.user
+*.dbproj.user
+*.dbproj.schemaview
+*.jfm
+*.pfx
+*.publishsettings
+*.pubxml
+!**/PublishProfiles/*.pubxml
+
+# User-specific files
+*.rsuser
+*.userprefs
+*.VisualState.xml
+
+# Visual Studio LightSwitch
+GeneratedArtifacts/
+_Pvt_Extensions/
+ModelManifest.xml
+
+# Visual Studio cache/options
+*.cachefile
+*.aps
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.suo
+*.tlb
+*.tli
+*.tlh
+
+# Visual Studio profiler
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+# Visual Studio Trace Files
+*.e2e
+
+# Visual Studio generated files
+Generated_Code/
+
+# Visual Studio 2017+ local settings
+.localhistory/
+
+# Visual Studio launchSettings
+!**/Properties/launchSettings.json
+
+# ASP.NET Scaffolding
+ScaffoldingReadMe.txt
+
+# Fakes Assemblies
+FakesAssemblies/
+
+# Windows Azure Build Output
+csx/
+*.build.csdef
+
+# MightyMoose
+*.mm.*
+AutoTest.Net/
+
+# Web workbench (sass)
+.sass-cache/
+
+# Installshield output folder
+[Ee]xpress/
+
+# DocProject
+DocProject/buildhelp/
+DocProject/Help/*.HxT
+DocProject/Help/*.HxC
+DocProject/Help/*.hhc
+DocProject/Help/*.hhk
+DocProject/Help/*.hhp
+DocProject/Help/Html2
+DocProject/Help/html
+
+# Click-Once directory
+publish/
+
+# Publish Web Output
+*.[Pp]ublish.xml
+
+# NuGet v3's project.json
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# CodeRush
+.cr/
+
+# Python Tools for Visual Studio (PTVS)
+__pycache__/
+*.pyc
+
+# Cake
+tools/**
+!tools/packages.config
+
+# CodeCoverage
+*.coverage
+*.coveragexml
+
+# Dotnet tools
+.config/dotnet-tools.json
+
+# Rider IDE
+.idea/
+
+# VS Code
+.vscode/
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Test Results
+[Tt]est[Rr]esult*/
+*.trx
+*.log
+
+# NuGet packages
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+
+# JetBrains Rider
+*.sln.iml
+
+# NCrunch
+*.ncrunchsolution
+*.ncrunchproject
+
+# Web workbench (sass)
+.sass-cache/
+
+# Windows-specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# macOS-specific
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Application-specific output directories
+posters/
+cache/
+
+# Keep directory structure
+!posters/.gitkeep
+!cache/.gitkeep
+!themes/.gitkeep
+!fonts/.gitkeep
+
+# Publish output
+publish/
+
+# NuGet symbol packages
+*.snupkg
+
+# BenchmarkDotNet output
+BenchmarkDotNet.Artifacts/
+
+# StyleCop
+StyleCopReport.xml
+
+# Files built by Visual Studio
+*_i.c
+*_p.c
+*_h.h
+*.ilk
+*.meta
+*.obj
+*.iobj
+*.pch
+*.pdb
+*.ipdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*_wpftmp.csproj
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
