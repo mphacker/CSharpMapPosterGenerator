@@ -4,6 +4,7 @@ using MapPosterGenerator.Core.Exceptions;
 using MapPosterGenerator.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SkiaSharp;
 using CoreModels = MapPosterGenerator.Core.Models;
 
 namespace MapPosterGenerator.Cli;
@@ -84,6 +85,13 @@ internal sealed class Program
                 Console.WriteLine($"  {themeName}{suffix}");
             }
 
+            return 0;
+        }
+
+        // Handle --list-fonts flag
+        if (options.ListFonts)
+        {
+            ListSystemFonts();
             return 0;
         }
 
@@ -260,7 +268,11 @@ internal sealed class Program
             WidthInches = cliOptions.Width,
             HeightInches = cliOptions.Height,
             Format = ConvertOutputFormat(cliOptions.Format),
-            HighwaysOnly = cliOptions.HighwaysOnly
+            HighwaysOnly = cliOptions.HighwaysOnly,
+            FontCity = cliOptions.FontCity,
+            FontCountry = cliOptions.FontCountry,
+            FontCoordinates = cliOptions.FontCoordinates,
+            FontAttribution = cliOptions.FontAttribution
         };
     }
 
@@ -298,5 +310,37 @@ internal sealed class Program
         {
             Directory.CreateDirectory(cacheDirectory);
         }
+    }
+
+    /// <summary>
+    /// Lists all installed system fonts.
+    /// </summary>
+    private static void ListSystemFonts()
+    {
+        Console.WriteLine("Installed System Fonts");
+        Console.WriteLine("======================");
+        Console.WriteLine();
+        Console.WriteLine("Use these font names with --font-city, --font-country, etc.");
+        Console.WriteLine("Add style keywords like 'Bold', 'Light', 'Italic' (e.g., 'Arial Bold')");
+        Console.WriteLine();
+
+        var fontManager = SKFontManager.Default;
+        var fontFamilies = fontManager.FontFamilies
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        Console.WriteLine($"Found {fontFamilies.Count} font families:");
+        Console.WriteLine();
+
+        foreach (var family in fontFamilies)
+        {
+            Console.WriteLine($"  {family}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Tip: Combine font name with style keywords:");
+        Console.WriteLine("  --font-city \"Arial Bold\"");
+        Console.WriteLine("  --font-country \"Georgia Italic\"");
+        Console.WriteLine("  --font-coordinates \"Consolas\"");
     }
 }

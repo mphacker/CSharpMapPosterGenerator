@@ -159,7 +159,10 @@ public sealed class TypographyRenderer : ITypographyRenderer
 
         float yPosition = CalculateYPosition(CityNamePositionPercent, context);
 
-        using var typeface = LoadTypeface("Roboto-Bold.ttf");
+        // Use custom font if provided, otherwise use system default bold
+        using var typeface = context.FontCity != null 
+            ? LoadTypeface(context.FontCity) 
+            : SKTypeface.FromFamilyName(null, SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
         using var font = new SKFont(typeface, scaledFontSize);
         using var paint = CreateTextPaint(context.Theme.Text);
 
@@ -181,7 +184,10 @@ public sealed class TypographyRenderer : ITypographyRenderer
         float scaledFontSize = ScaleFontSize(BaseCountryFontSize, context.WidthInches, context.Dpi);
         float yPosition = CalculateYPosition(CountryPositionPercent, context);
 
-        using var typeface = LoadTypeface("Roboto-Light.ttf");
+        // Use custom font if provided, otherwise use system default light
+        using var typeface = context.FontCountry != null 
+            ? LoadTypeface(context.FontCountry) 
+            : SKTypeface.FromFamilyName(null, SKFontStyleWeight.Light, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
         using var font = new SKFont(typeface, scaledFontSize);
         using var paint = CreateTextPaint(context.Theme.Text);
 
@@ -202,7 +208,10 @@ public sealed class TypographyRenderer : ITypographyRenderer
         float scaledFontSize = ScaleFontSize(BaseCoordinatesFontSize, context.WidthInches, context.Dpi);
         float yPosition = CalculateYPosition(CoordinatesPositionPercent, context);
 
-        using var typeface = LoadTypeface("Roboto-Regular.ttf");
+        // Use custom font if provided, otherwise use system default
+        using var typeface = context.FontCoordinates != null 
+            ? LoadTypeface(context.FontCoordinates) 
+            : SKTypeface.Default;
         using var font = new SKFont(typeface, scaledFontSize);
         using var paint = CreateTextPaint(context.Theme.Text);
 
@@ -241,7 +250,10 @@ public sealed class TypographyRenderer : ITypographyRenderer
         float scaledFontSize = ScaleFontSize(BaseAttributionFontSize, context.WidthInches, context.Dpi);
         float margin = context.WidthPixels * AttributionMarginPercent;
 
-        using var typeface = LoadTypeface("Roboto-Light.ttf");
+        // Use custom font if provided, otherwise use system default light
+        using var typeface = context.FontAttribution != null 
+            ? LoadTypeface(context.FontAttribution) 
+            : SKTypeface.FromFamilyName(null, SKFontStyleWeight.Light, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
         using var font = new SKFont(typeface, scaledFontSize);
         using var paint = CreateTextPaint(context.Theme.Text, AttributionOpacity);
 
@@ -332,11 +344,38 @@ public sealed class TypographyRenderer : ITypographyRenderer
     }
 
     /// <summary>
-    /// Loads a typeface from the fonts directory with fallback to default.
+    /// Loads a typeface from either a font file or system font name.
+    /// If the font specification ends with a font file extension (.ttf, .otf, .ttc),
+    /// it's treated as a file path and loaded from the fonts directory.
+    /// Otherwise, it's treated as a system font family name.
     /// </summary>
-    /// <param name="fontFileName">The font file name.</param>
+    /// <param name="fontSpec">The font file name (e.g., "Roboto-Bold.ttf") or system font name (e.g., "Arial").</param>
     /// <returns>The loaded typeface or default if not found.</returns>
-    private SKTypeface LoadTypeface(string fontFileName)
+    private SKTypeface LoadTypeface(string fontSpec)
+    {
+        // Check if this is a font file (has font extension)
+        if (IsFontFile(fontSpec))
+        {
+            return LoadTypefaceFromFile(fontSpec);
+        }
+        
+        // Otherwise, try to load as a system font family name
+        return LoadTypefaceFromSystem(fontSpec);
+    }
+
+    /// <summary>
+    /// Determines if the font specification is a font file path.
+    /// </summary>
+    private static bool IsFontFile(string fontSpec)
+    {
+        var extension = Path.GetExtension(fontSpec).ToLowerInvariant();
+        return extension is ".ttf" or ".otf" or ".ttc" or ".woff" or ".woff2";
+    }
+
+    /// <summary>
+    /// Loads a typeface from a font file in the fonts directory.
+    /// </summary>
+    private SKTypeface LoadTypefaceFromFile(string fontFileName)
     {
         string fontPath = Path.Combine(_fontsDirectory!, fontFileName);
 
@@ -351,6 +390,99 @@ public sealed class TypographyRenderer : ITypographyRenderer
 
         // Fallback to system default
         return SKTypeface.Default;
+    }
+
+    /// <summary>
+    /// Loads a typeface from the system fonts by family name.
+    /// Supports specifying style with font name (e.g., "Arial Bold", "Times New Roman Italic").
+    /// </summary>
+    private static SKTypeface LoadTypefaceFromSystem(string fontFamilyName)
+    {
+        // Parse font family and style from the name
+        var (family, style) = ParseFontFamilyAndStyle(fontFamilyName);
+        
+        var typeface = SKTypeface.FromFamilyName(family, style);
+        if (typeface != null && typeface.FamilyName != SKTypeface.Default.FamilyName)
+        {
+            return typeface;
+        }
+
+        // Try without parsing style (exact family name)
+        typeface = SKTypeface.FromFamilyName(fontFamilyName);
+        if (typeface != null && typeface.FamilyName != SKTypeface.Default.FamilyName)
+        {
+            return typeface;
+        }
+
+        // Fallback to system default
+        return SKTypeface.Default;
+    }
+
+    /// <summary>
+    /// Parses a font family name and extracts any style keywords.
+    /// E.g., "Arial Bold" -> ("Arial", Bold), "Times New Roman Italic" -> ("Times New Roman", Italic)
+    /// </summary>
+    private static (string Family, SKFontStyle Style) ParseFontFamilyAndStyle(string fontName)
+    {
+        var name = fontName.Trim();
+        var weight = SKFontStyleWeight.Normal;
+        var slant = SKFontStyleSlant.Upright;
+        
+        // Check for weight keywords (check longer names first)
+        if (name.EndsWith(" Black", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.Black;
+            name = name[..^6].Trim();
+        }
+        else if (name.EndsWith(" ExtraBold", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.ExtraBold;
+            name = name[..^10].Trim();
+        }
+        else if (name.EndsWith(" Bold", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.Bold;
+            name = name[..^5].Trim();
+        }
+        else if (name.EndsWith(" SemiBold", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.SemiBold;
+            name = name[..^9].Trim();
+        }
+        else if (name.EndsWith(" Medium", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.Medium;
+            name = name[..^7].Trim();
+        }
+        else if (name.EndsWith(" Light", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.Light;
+            name = name[..^6].Trim();
+        }
+        else if (name.EndsWith(" ExtraLight", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.ExtraLight;
+            name = name[..^11].Trim();
+        }
+        else if (name.EndsWith(" Thin", StringComparison.OrdinalIgnoreCase))
+        {
+            weight = SKFontStyleWeight.Thin;
+            name = name[..^5].Trim();
+        }
+        
+        // Check for slant keywords
+        if (name.EndsWith(" Italic", StringComparison.OrdinalIgnoreCase))
+        {
+            slant = SKFontStyleSlant.Italic;
+            name = name[..^7].Trim();
+        }
+        else if (name.EndsWith(" Oblique", StringComparison.OrdinalIgnoreCase))
+        {
+            slant = SKFontStyleSlant.Oblique;
+            name = name[..^8].Trim();
+        }
+        
+        return (name, new SKFontStyle(weight, SKFontStyleWidth.Normal, slant));
     }
 
     /// <summary>

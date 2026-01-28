@@ -1,7 +1,9 @@
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using Polly;
+using Polly.Retry;
 
 namespace MapPosterGenerator.Core.DependencyInjection;
 
@@ -35,19 +37,37 @@ public static class HttpClientConfiguration
 
     /// <summary>
     /// Timeout for Overpass (OSM data) requests.
-    /// Overpass queries can be slower due to data volume, so 30 seconds allows for complex queries.
+    /// Overpass queries can be slower due to data volume, so 60 seconds allows for complex queries.
     /// </summary>
-    public static readonly TimeSpan OverpassTimeout = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan OverpassTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>
     /// Maximum number of retry attempts for transient failures.
     /// </summary>
-    public const int MaxRetryAttempts = 3;
+    public const int MaxRetryAttempts = 5;
 
     /// <summary>
     /// Base delay for exponential backoff between retries.
     /// </summary>
-    public static readonly TimeSpan BaseRetryDelay = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan BaseRetryDelay = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Maximum delay cap for exponential backoff.
+    /// </summary>
+    public static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// HTTP status codes considered transient and eligible for retry.
+    /// </summary>
+    private static readonly HashSet<HttpStatusCode> TransientStatusCodes = new()
+    {
+        HttpStatusCode.RequestTimeout,        // 408
+        HttpStatusCode.TooManyRequests,       // 429 - Rate limiting
+        HttpStatusCode.InternalServerError,   // 500
+        HttpStatusCode.BadGateway,            // 502
+        HttpStatusCode.ServiceUnavailable,    // 503
+        HttpStatusCode.GatewayTimeout         // 504
+    };
 
     /// <summary>
     /// Configures all HTTP clients with proper timeouts, headers, and retry policies
@@ -71,7 +91,7 @@ public static class HttpClientConfiguration
             });
         }
         
-        nominatimBuilder.AddStandardResilienceHandler(ConfigureNominatimResilience);
+        nominatimBuilder.AddResilienceHandler("nominatim-resilience", ConfigureNominatimResilience);
 
         // Configure Overpass HTTP client for OSM data
         var overpassBuilder = services.AddHttpClient(OverpassClientName, ConfigureOverpassClient);
@@ -86,7 +106,7 @@ public static class HttpClientConfiguration
             });
         }
         
-        overpassBuilder.AddStandardResilienceHandler(ConfigureOverpassResilience);
+        overpassBuilder.AddResilienceHandler("overpass-resilience", ConfigureOverpassResilience);
 
         return services;
     }
@@ -115,54 +135,116 @@ public static class HttpClientConfiguration
 
     /// <summary>
     /// Configures resilience policies for Nominatim requests.
-    /// Uses exponential backoff for retries on transient failures.
+    /// Uses exponential backoff with jitter for retries on transient failures.
+    /// Respects Retry-After header for rate limiting.
     /// </summary>
-    /// <param name="options">The resilience handler options to configure.</param>
-    private static void ConfigureNominatimResilience(HttpStandardResilienceOptions options)
+    /// <param name="builder">The resilience pipeline builder to configure.</param>
+    private static void ConfigureNominatimResilience(ResiliencePipelineBuilder<HttpResponseMessage> builder)
     {
-        // Configure retry policy with exponential backoff
-        options.Retry.MaxRetryAttempts = MaxRetryAttempts;
-        options.Retry.Delay = BaseRetryDelay;
-        options.Retry.BackoffType = DelayBackoffType.Exponential;
-        options.Retry.UseJitter = true;
+        builder.AddRetry(new HttpRetryStrategyOptions
+        {
+            MaxRetryAttempts = MaxRetryAttempts,
+            BackoffType = DelayBackoffType.Exponential,
+            UseJitter = true,
+            Delay = BaseRetryDelay,
+            MaxDelay = MaxRetryDelay,
+            ShouldHandle = IsTransientError,
+            DelayGenerator = GetRetryDelay,
+            OnRetry = static args =>
+            {
+                Console.WriteLine($"  ⟳ Nominatim retry attempt {args.AttemptNumber + 1}/{MaxRetryAttempts} after {args.RetryDelay.TotalSeconds:F1}s delay...");
+                return ValueTask.CompletedTask;
+            }
+        });
 
-        // Configure circuit breaker to prevent overwhelming failing service
-        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
-        options.CircuitBreaker.FailureRatio = 0.5;
-        options.CircuitBreaker.MinimumThroughput = 5;
-        options.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(15);
-
-        // Configure total request timeout (includes all retries)
-        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(60);
-
-        // Configure attempt timeout (per single attempt)
-        options.AttemptTimeout.Timeout = NominatimTimeout;
+        builder.AddTimeout(TimeSpan.FromMinutes(2)); // Total timeout for all attempts
     }
 
     /// <summary>
     /// Configures resilience policies for Overpass requests.
-    /// Uses exponential backoff with longer timeouts for larger data queries.
+    /// Uses exponential backoff with jitter and longer timeouts for larger data queries.
+    /// Respects Retry-After header for rate limiting.
     /// </summary>
-    /// <param name="options">The resilience handler options to configure.</param>
-    private static void ConfigureOverpassResilience(HttpStandardResilienceOptions options)
+    /// <param name="builder">The resilience pipeline builder to configure.</param>
+    private static void ConfigureOverpassResilience(ResiliencePipelineBuilder<HttpResponseMessage> builder)
     {
-        // Configure retry policy with exponential backoff
-        options.Retry.MaxRetryAttempts = MaxRetryAttempts;
-        options.Retry.Delay = TimeSpan.FromSeconds(2); // Longer base delay for Overpass
-        options.Retry.BackoffType = DelayBackoffType.Exponential;
-        options.Retry.UseJitter = true;
+        builder.AddRetry(new HttpRetryStrategyOptions
+        {
+            MaxRetryAttempts = MaxRetryAttempts,
+            BackoffType = DelayBackoffType.Exponential,
+            UseJitter = true,
+            Delay = TimeSpan.FromSeconds(3), // Longer base delay for Overpass
+            MaxDelay = TimeSpan.FromSeconds(90),
+            ShouldHandle = IsTransientError,
+            DelayGenerator = GetRetryDelay,
+            OnRetry = static args =>
+            {
+                Console.WriteLine($"  ⟳ Overpass retry attempt {args.AttemptNumber + 1}/{MaxRetryAttempts} after {args.RetryDelay.TotalSeconds:F1}s delay...");
+                return ValueTask.CompletedTask;
+            }
+        });
 
-        // Configure circuit breaker to prevent overwhelming failing service
-        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
-        options.CircuitBreaker.FailureRatio = 0.5;
-        options.CircuitBreaker.MinimumThroughput = 3;
-        options.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);
+        builder.AddTimeout(TimeSpan.FromMinutes(5)); // Total timeout for all attempts
+    }
 
-        // Configure total request timeout (includes all retries)
-        // Overpass can take longer, allow more time
-        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(3);
+    /// <summary>
+    /// Determines if an error is transient and eligible for retry.
+    /// </summary>
+    private static ValueTask<bool> IsTransientError(RetryPredicateArguments<HttpResponseMessage> args)
+    {
+        // Retry on HTTP request exceptions (network errors, timeouts, etc.)
+        if (args.Outcome.Exception is not null)
+        {
+            return ValueTask.FromResult(
+                args.Outcome.Exception is HttpRequestException ||
+                args.Outcome.Exception is TaskCanceledException ||
+                args.Outcome.Exception is TimeoutException);
+        }
 
-        // Configure attempt timeout (per single attempt)
-        options.AttemptTimeout.Timeout = OverpassTimeout;
+        // Retry on transient HTTP status codes
+        if (args.Outcome.Result is { } response)
+        {
+            return ValueTask.FromResult(TransientStatusCodes.Contains(response.StatusCode));
+        }
+
+        return ValueTask.FromResult(false);
+    }
+
+    /// <summary>
+    /// Calculates the retry delay, respecting the Retry-After header if present.
+    /// Falls back to exponential backoff with jitter if no Retry-After header.
+    /// </summary>
+    private static ValueTask<TimeSpan?> GetRetryDelay(RetryDelayGeneratorArguments<HttpResponseMessage> args)
+    {
+        // Check for Retry-After header in the response
+        if (args.Outcome.Result?.Headers.RetryAfter is { } retryAfter)
+        {
+            TimeSpan? retryAfterDelay = null;
+
+            // Retry-After can be either a delay in seconds or an HTTP date
+            if (retryAfter.Delta.HasValue)
+            {
+                retryAfterDelay = retryAfter.Delta.Value;
+            }
+            else if (retryAfter.Date.HasValue)
+            {
+                var delay = retryAfter.Date.Value - DateTimeOffset.UtcNow;
+                if (delay > TimeSpan.Zero)
+                {
+                    retryAfterDelay = delay;
+                }
+            }
+
+            if (retryAfterDelay.HasValue)
+            {
+                // Cap the Retry-After delay to prevent extremely long waits
+                var cappedDelay = retryAfterDelay.Value > MaxRetryDelay ? MaxRetryDelay : retryAfterDelay.Value;
+                Console.WriteLine($"  ℹ Server requested retry after {retryAfterDelay.Value.TotalSeconds:F1}s (using {cappedDelay.TotalSeconds:F1}s)");
+                return ValueTask.FromResult<TimeSpan?>(cappedDelay);
+            }
+        }
+
+        // Return null to use the default exponential backoff with jitter
+        return ValueTask.FromResult<TimeSpan?>(null);
     }
 }

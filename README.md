@@ -97,6 +97,32 @@ MapPosterGenerator.Cli -c "Sydney" -C "Australia" -f pdf
 MapPosterGenerator.Cli -c "Los Angeles" -C "USA" --highways-only
 ```
 
+### Custom Fonts
+
+You can specify fonts as either:
+- **Font files** - Place `.ttf`/`.otf` files in the `fonts/` directory and reference by filename
+- **System fonts** - Use installed system font names with optional style (e.g., "Arial Bold")
+
+```bash
+# Using font files from fonts/ folder
+MapPosterGenerator.Cli -c "Tokyo" -C "Japan" \
+  --font-city "MyFont-Bold.ttf" \
+  --font-country "MyFont-Light.ttf"
+
+# Using system fonts
+MapPosterGenerator.Cli -c "Paris" -C "France" \
+  --font-city "Georgia Bold" \
+  --font-country "Georgia" \
+  --font-coordinates "Consolas"
+
+# Mix and match
+MapPosterGenerator.Cli -c "London" -C "UK" \
+  --font-city "CustomBrand.ttf" \
+  --font-country "Arial Light"
+```
+
+**Supported style keywords:** Bold, SemiBold, Medium, Light, ExtraLight, Thin, Black, ExtraBold, Italic, Oblique
+
 ## Command-Line Options
 
 | Option | Short | Description | Default |
@@ -113,9 +139,14 @@ MapPosterGenerator.Cli -c "Los Angeles" -C "USA" --highways-only
 | `--width` | `-W` | Poster width in inches (max: 20) | `12.0` |
 | `--height` | `-H` | Poster height in inches (max: 20) | `16.0` |
 | `--list-themes` | - | List available themes and exit | - |
+| `--list-fonts` | - | List installed system fonts and exit | - |
 | `--format` | `-f` | Output format: `png`, `svg`, `pdf` | `png` |
 | `--highways-only` | - | Only include major highways | `false` |
 | `--verbose` | `-v` | Enable verbose output with stack traces | `false` |
+| `--font-city` | - | Font for city name (file or system) | `System default` |
+| `--font-country` | - | Font for country name (file or system) | `System default` |
+| `--font-coordinates` | - | Font for coordinates (file or system) | `System default` |
+| `--font-attribution` | - | Font for attribution (file or system) | `System default` |
 | `--help` | `-h` | Show help information | - |
 
 ### Coordinate Formats
@@ -172,6 +203,12 @@ Themes are defined as JSON files in the `themes/` directory. Each theme specifie
 MapPosterGenerator.Cli --list-themes
 ```
 
+### Listing Installed System Fonts
+
+```bash
+MapPosterGenerator.Cli --list-fonts
+```
+
 ## Resolution Guide
 
 The output resolution is 300 DPI. Here are recommended dimensions for common print sizes:
@@ -180,10 +217,10 @@ The output resolution is 300 DPI. Here are recommended dimensions for common pri
 |------------|---------------|-----------------|---------------------|
 | A4 Portrait | 8.27 | 11.69 | 2481 × 3507 |
 | A3 Portrait | 11.69 | 16.54 | 3507 × 4962 |
-| A2 Portrait | 16.54 | 23.39 | 4962 × 7017 |
 | Letter | 8.5 | 11 | 2550 × 3300 |
 | 12×16 | 12 | 16 | 3600 × 4800 |
-| 18×24 | 18 | 24 | 5400 × 7200 |
+| 16×20 | 16 | 20 | 4800 × 6000 |
+| 4K Wallpaper | 12.8 | 7.2 | 3840 × 2160 |
 
 **Note:** Maximum supported dimensions are 20×20 inches.
 
@@ -229,15 +266,8 @@ You can also set a custom cache directory using the `CACHE_DIR` environment vari
 export CACHE_DIR=/path/to/custom/cache
 ```
 
-## Fonts
 
-The application uses the Roboto font family for typography:
 
-- **Roboto-Bold.ttf** - City name
-- **Roboto-Regular.ttf** - Coordinates
-- **Roboto-Light.ttf** - Country name, attribution
-
-Place font files in the `fonts/` directory. If fonts are not available, the application falls back to system fonts.
 
 ## Architecture
 
@@ -298,6 +328,111 @@ Please respect the usage policies of these free services. The application includ
 | 10 | Other application error |
 
 Use `--verbose` to see full stack traces for debugging.
+
+## Theme Gallery
+
+Below are examples of all 17 built-in themes, rendered for Detroit, Michigan. Click any image to view full size.
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="examples/detroit_terracotta_20260127_204101.png" width="180" alt="Terracotta Theme"/><br/>
+      <strong>Terracotta</strong><br/>
+      <em>Warm earth tones</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_midnight_blue_20260127_204048.png" width="180" alt="Midnight Blue Theme"/><br/>
+      <strong>Midnight Blue</strong><br/>
+      <em>Deep night sky</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_noir_20260127_204053.png" width="180" alt="Noir Theme"/><br/>
+      <strong>Noir</strong><br/>
+      <em>Classic black & white</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_blueprint_20260127_204035.png" width="180" alt="Blueprint Theme"/><br/>
+      <strong>Blueprint</strong><br/>
+      <em>Technical drawing style</em>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="examples/detroit_ocean_20260127_204055.png" width="180" alt="Ocean Theme"/><br/>
+      <strong>Ocean</strong><br/>
+      <em>Coastal blues</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_forest_20260127_204042.png" width="180" alt="Forest Theme"/><br/>
+      <strong>Forest</strong><br/>
+      <em>Natural greens</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_sunset_20260127_204059.png" width="180" alt="Sunset Theme"/><br/>
+      <strong>Sunset</strong><br/>
+      <em>Golden hour warmth</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_autumn_20260127_204033.png" width="180" alt="Autumn Theme"/><br/>
+      <strong>Autumn</strong><br/>
+      <em>Fall foliage colors</em>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="examples/detroit_warm_beige_20260127_204103.png" width="180" alt="Warm Beige Theme"/><br/>
+      <strong>Warm Beige</strong><br/>
+      <em>Soft neutral tones</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_pastel_dream_20260127_204057.png" width="180" alt="Pastel Dream Theme"/><br/>
+      <strong>Pastel Dream</strong><br/>
+      <em>Soft muted colors</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_japanese_ink_20260127_204046.png" width="180" alt="Japanese Ink Theme"/><br/>
+      <strong>Japanese Ink</strong><br/>
+      <em>Sumi-e inspired</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_monochrome_blue_20260127_204050.png" width="180" alt="Monochrome Blue Theme"/><br/>
+      <strong>Monochrome Blue</strong><br/>
+      <em>Single-tone elegance</em>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="examples/detroit_emerald_city_20260127_204040.png" width="180" alt="Emerald City Theme"/><br/>
+      <strong>Emerald City</strong><br/>
+      <em>Vibrant greens</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_copper_patina_20260127_204038.png" width="180" alt="Copper Patina Theme"/><br/>
+      <strong>Copper Patina</strong><br/>
+      <em>Aged copper tones</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_neon_cyberpunk_20260127_204051.png" width="180" alt="Neon Cyberpunk Theme"/><br/>
+      <strong>Neon Cyberpunk</strong><br/>
+      <em>Futuristic neon</em>
+    </td>
+    <td align="center">
+      <img src="examples/detroit_gradient_roads_20260127_204044.png" width="180" alt="Gradient Roads Theme"/><br/>
+      <strong>Gradient Roads</strong><br/>
+      <em>Color transitions</em>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="examples/detroit_contrast_zones_20260127_204037.png" width="180" alt="Contrast Zones Theme"/><br/>
+      <strong>Contrast Zones</strong><br/>
+      <em>Bold contrasts</em>
+    </td>
+    <td align="center" colspan="3">
+      <em>Create your own custom themes! See the <a href="#creating-custom-themes">Creating Custom Themes</a> section above.</em>
+    </td>
+  </tr>
+</table>
 
 ## License
 

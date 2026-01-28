@@ -73,6 +73,26 @@ public sealed class PosterGenerationOptions
     public bool HighwaysOnly { get; init; }
 
     /// <summary>
+    /// Gets or sets the custom font file for the city name.
+    /// </summary>
+    public string? FontCity { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the country name.
+    /// </summary>
+    public string? FontCountry { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the coordinates.
+    /// </summary>
+    public string? FontCoordinates { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the attribution text.
+    /// </summary>
+    public string? FontAttribution { get; init; }
+
+    /// <summary>
     /// Gets the effective display name (uses DisplayName override or City).
     /// </summary>
     public string EffectiveDisplayName => DisplayName ?? City;

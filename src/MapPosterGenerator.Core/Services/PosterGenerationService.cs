@@ -247,7 +247,11 @@ public sealed class PosterGenerationService : IPosterGenerationService
             CityName = options.EffectiveDisplayName,
             CountryLabel = options.EffectiveCountryLabel,
             CoordinatesLabel = FormatCoordinatesLabel(coordinates),
-            HighwaysOnly = options.HighwaysOnly
+            HighwaysOnly = options.HighwaysOnly,
+            FontCity = options.FontCity,
+            FontCountry = options.FontCountry,
+            FontCoordinates = options.FontCoordinates,
+            FontAttribution = options.FontAttribution
         };
 
         // Render the poster

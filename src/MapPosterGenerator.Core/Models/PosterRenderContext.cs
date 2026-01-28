@@ -114,6 +114,26 @@ public sealed class PosterRenderContext
     public bool HighwaysOnly { get; set; }
 
     /// <summary>
+    /// Gets or sets the custom font file for the city name.
+    /// </summary>
+    public string? FontCity { get; set; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the country name.
+    /// </summary>
+    public string? FontCountry { get; set; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the coordinates.
+    /// </summary>
+    public string? FontCoordinates { get; set; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the attribution text.
+    /// </summary>
+    public string? FontAttribution { get; set; }
+
+    /// <summary>
     /// Gets the DPI (dots per inch) for rendering. Default is 300 DPI.
     /// </summary>
     public int Dpi { get; init; } = 300;

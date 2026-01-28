@@ -70,6 +70,11 @@ public sealed class CommandLineOptions
     public bool ListThemes { get; init; }
 
     /// <summary>
+    /// Gets or sets whether to list installed system fonts and exit.
+    /// </summary>
+    public bool ListFonts { get; init; }
+
+    /// <summary>
     /// Gets or sets the output format. Default is "png".
     /// </summary>
     public OutputFormat Format { get; init; } = OutputFormat.Png;
@@ -83,6 +88,26 @@ public sealed class CommandLineOptions
     /// Gets or sets whether to enable verbose output mode, including full stack traces.
     /// </summary>
     public bool Verbose { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the city name (e.g., "MyFont-Bold.ttf").
+    /// </summary>
+    public string? FontCity { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the country name (e.g., "MyFont-Light.ttf").
+    /// </summary>
+    public string? FontCountry { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the coordinates (e.g., "MyFont-Regular.ttf").
+    /// </summary>
+    public string? FontCoordinates { get; init; }
+
+    /// <summary>
+    /// Gets or sets the custom font file for the attribution text (e.g., "MyFont-Light.ttf").
+    /// </summary>
+    public string? FontAttribution { get; init; }
 }
 
 /// <summary>
@@ -141,6 +166,9 @@ public sealed class CommandLineOptionDefinitions
     /// <summary>Gets the list-themes option.</summary>
     public Option<bool> ListThemes { get; }
 
+    /// <summary>Gets the list-fonts option.</summary>
+    public Option<bool> ListFonts { get; }
+
     /// <summary>Gets the format option.</summary>
     public Option<OutputFormat> Format { get; }
 
@@ -149,6 +177,18 @@ public sealed class CommandLineOptionDefinitions
 
     /// <summary>Gets the verbose option.</summary>
     public Option<bool> Verbose { get; }
+
+    /// <summary>Gets the font-city option.</summary>
+    public Option<string?> FontCity { get; }
+
+    /// <summary>Gets the font-country option.</summary>
+    public Option<string?> FontCountry { get; }
+
+    /// <summary>Gets the font-coordinates option.</summary>
+    public Option<string?> FontCoordinates { get; }
+
+    /// <summary>Gets the font-attribution option.</summary>
+    public Option<string?> FontAttribution { get; }
 
     /// <summary>
     /// Initializes all command-line option definitions.
@@ -231,6 +271,10 @@ public sealed class CommandLineOptionDefinitions
             name: "--list-themes",
             description: "List available themes and exit");
 
+        ListFonts = new Option<bool>(
+            name: "--list-fonts",
+            description: "List installed system fonts and exit");
+
         Format = new Option<OutputFormat>(
             aliases: ["--format", "-f"],
             getDefaultValue: () => OutputFormat.Png,
@@ -243,6 +287,22 @@ public sealed class CommandLineOptionDefinitions
         Verbose = new Option<bool>(
             aliases: ["--verbose", "-v"],
             description: "Enable verbose output with full stack traces on error");
+
+        FontCity = new Option<string?>(
+            name: "--font-city",
+            description: "Font for city name: file (e.g., MyFont.ttf) or system font (e.g., 'Arial Bold'). Default: system bold");
+
+        FontCountry = new Option<string?>(
+            name: "--font-country",
+            description: "Font for country name: file (e.g., MyFont.ttf) or system font (e.g., 'Arial Light'). Default: system light");
+
+        FontCoordinates = new Option<string?>(
+            name: "--font-coordinates",
+            description: "Font for coordinates: file (e.g., MyFont.ttf) or system font (e.g., 'Arial'). Default: system default");
+
+        FontAttribution = new Option<string?>(
+            name: "--font-attribution",
+            description: "Font for attribution: file (e.g., MyFont.ttf) or system font (e.g., 'Arial Light'). Default: system light");
     }
 
     /// <summary>
@@ -263,9 +323,14 @@ public sealed class CommandLineOptionDefinitions
         command.AddOption(Width);
         command.AddOption(Height);
         command.AddOption(ListThemes);
+        command.AddOption(ListFonts);
         command.AddOption(Format);
         command.AddOption(HighwaysOnly);
         command.AddOption(Verbose);
+        command.AddOption(FontCity);
+        command.AddOption(FontCountry);
+        command.AddOption(FontCoordinates);
+        command.AddOption(FontAttribution);
     }
 }
 
@@ -291,7 +356,8 @@ public static class CommandLineParser
         rootCommand.AddValidator(result =>
         {
             var listThemes = result.GetValueForOption(optionsCopy.ListThemes);
-            if (!listThemes)
+            var listFonts = result.GetValueForOption(optionsCopy.ListFonts);
+            if (!listThemes && !listFonts)
             {
                 var city = result.GetValueForOption(optionsCopy.City);
                 var country = result.GetValueForOption(optionsCopy.Country);
@@ -332,9 +398,14 @@ public static class CommandLineParser
             Width = context.ParseResult.GetValueForOption(options.Width),
             Height = context.ParseResult.GetValueForOption(options.Height),
             ListThemes = context.ParseResult.GetValueForOption(options.ListThemes),
+            ListFonts = context.ParseResult.GetValueForOption(options.ListFonts),
             Format = context.ParseResult.GetValueForOption(options.Format),
             HighwaysOnly = context.ParseResult.GetValueForOption(options.HighwaysOnly),
-            Verbose = context.ParseResult.GetValueForOption(options.Verbose)
+            Verbose = context.ParseResult.GetValueForOption(options.Verbose),
+            FontCity = context.ParseResult.GetValueForOption(options.FontCity),
+            FontCountry = context.ParseResult.GetValueForOption(options.FontCountry),
+            FontCoordinates = context.ParseResult.GetValueForOption(options.FontCoordinates),
+            FontAttribution = context.ParseResult.GetValueForOption(options.FontAttribution)
         };
     }
 
@@ -370,6 +441,13 @@ public static class CommandLineParser
         Console.WriteLine("  -f, --format <png|svg|pdf>     Output format (default: png)");
         Console.WriteLine("  --highways-only                Only include major highways");
         Console.WriteLine("  -v, --verbose                  Enable verbose output with stack traces");
+        Console.WriteLine();
+        Console.WriteLine("Font Options (use font file or system font name):");
+        Console.WriteLine("  --font-city <font>             Font for city (file: MyFont.ttf, system: 'Arial Bold')");
+        Console.WriteLine("  --font-country <font>          Font for country name");
+        Console.WriteLine("  --font-coordinates <font>      Font for coordinates");
+        Console.WriteLine("  --font-attribution <font>      Font for attribution text");
+        Console.WriteLine();
         Console.WriteLine("  -h, --help                     Show help information");
         Console.WriteLine();
         Console.WriteLine("Examples:");
